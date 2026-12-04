@@ -1,5 +1,19 @@
 const DAY_NAMES = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
+const CATEGORY_ICONS = {
+  "Терапия": "/static/images/cat-therapy.svg",
+  "Вакцинация": "/static/images/cat-vaccine.svg",
+  "Диагностика": "/static/images/cat-diag.svg",
+  "Хирургия": "/static/images/cat-surgery.svg",
+};
+
+const DOCTOR_PHOTOS = {
+  1: "/static/images/doc-1.jpg",
+  2: "/static/images/doc-2.jpg",
+  3: "/static/images/doc-3.svg",
+  4: "/static/images/doc-4.svg",
+};
+
 function formatWorkDays(workDaysStr) {
   return workDaysStr
     .split(",")
@@ -17,11 +31,17 @@ async function loadServices(category = "Все") {
   container.innerHTML = "";
 
   services.forEach((s) => {
+    const icon = CATEGORY_ICONS[s.category] || "/static/images/cat-therapy.svg";
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
-      <span class="badge">${s.category}</span>
-      <h3>${s.name}</h3>
+      <div class="service-head">
+        <img src="${icon}" alt="${s.category}" class="service-icon">
+        <div>
+          <span class="badge">${s.category}</span>
+          <h3>${s.name}</h3>
+        </div>
+      </div>
       <p class="muted">${s.description}</p>
       <div class="price-row">
         <span class="muted">Длительность: ${s.duration_min} мин</span>
@@ -52,13 +72,19 @@ async function loadDoctors() {
   doctors.forEach((doc) => {
     const daysText = formatWorkDays(doc.work_days);
     const hoursText = `${String(doc.start_hour).padStart(2, "0")}:00 – ${String(doc.end_hour).padStart(2, "0")}:00`;
+    const photo = DOCTOR_PHOTOS[doc.id] || "/static/images/doc-3.svg";
 
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
-      <span class="badge">${doc.specialty}</span>
-      <h3>${doc.full_name}</h3>
-      <p class="muted" style="margin-bottom: 8px;">Стаж: ${doc.experience_years} лет</p>
+      <div class="doctor-head">
+        <img src="${photo}" alt="${doc.full_name}" class="doctor-photo">
+        <div>
+          <span class="badge">${doc.specialty}</span>
+          <h3>${doc.full_name}</h3>
+          <p class="muted">Стаж: ${doc.experience_years} лет</p>
+        </div>
+      </div>
       <p class="muted" style="margin-bottom: 12px;">${doc.bio}</p>
       <div class="price-row">
         <span class="muted"><strong>График:</strong> ${daysText}, ${hoursText}</span>

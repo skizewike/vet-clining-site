@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <rect width="240" height="240" fill="#e6f4ef"/>
+  <circle cx="120" cy="92" r="42" fill="#2b8a6e"/>
+  <path d="M52 220c0-38 30-66 68-66s68 28 68 66" fill="#237a5e"/>
+  <text x="120" y="106" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" fill="#ffffff">МО</text>
+  <rect x="86" y="176" width="68" height="24" rx="12" fill="#ffffff" opacity="0.9"/>
+  <text x="120" y="192" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#237a5e">УЗИ</text>
+</svg>
