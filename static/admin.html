@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Админ-панель — ВетКлиника «Добрые Лапы»</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="container header-inner">
+      <a href="/" class="logo">Добрые Лапы · Админка</a>
+      <nav class="nav">
+        <a href="/">← Вернуться на сайт</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container section">
+    <div id="login-box" class="form-card" style="max-width: 420px; margin: 20px auto;">
+      <h2 style="margin-bottom: 12px;">Вход администратора</h2>
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label for="admin-pass">Пароль</label>
+        <input type="password" id="admin-pass" placeholder="Введите пароль (admin123)">
+      </div>
+      <button id="login-btn" class="btn btn-primary">Войти</button>
+      <div id="login-error"></div>
+    </div>
+
+    <div id="admin-panel" style="display: none;">
+      <h2>Все записи на приём</h2>
+      <div class="table-wrap" style="margin-bottom: 32px;">
+        <table>
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>Дата и время</th>
+              <th>Врач</th>
+              <th>Услуга</th>
+              <th>Владелец и телефон</th>
+              <th>Питомец</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody id="admin-appointments-body"></tbody>
+        </table>
+      </div>
+
+      <h2>Управление расписанием врачей</h2>
+      <div class="grid-2" id="admin-doctors-list"></div>
+    </div>
+  </main>
+
+  <script>
+    const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+    let adminPassword = sessionStorage.getItem("vet_admin_pass") || "";
+
+    async function loadAdminData() {
+      const res = await fetch(`/api/admin/appointments?password=${encodeURIComponent(adminPassword)}`);
+      if (!res.ok) {
+        sessionStorage.removeItem("vet_admin_pass");
+        document.getElementById("login-box").style.display = "block";
+        document.getElementById("admin-panel").style.display = "none";
+        document.getElementById("login-error").innerHTML = '<div class="alert alert-error">Неверный пароль</div>';
+        return;
+      }
+
+      const appointments = await res.json();
+      document.getElementById("login-box").style.display = "none";
+      document.getElementById("admin-panel").style.display = "block";
+
+      const tbody = document.getElementById("admin-appointments-body");
+      tbody.innerHTML = "";
+
+      appointments.forEach((a) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${a.id}</td>
+          <td>${a.appointment_date} ${a.appointment_time}</td>
+          <td>${a.doctor_name}</td>
+          <td>${a.service_name}</td>
+          <td>${a.owner_name}<br><span class="muted">${a.phone}</span></td>
+          <td>${a.pet_name} (${a.pet_type})${a.comment ? `<br><span class="muted">${a.comment}</span>` : ""}</td>
+          <td>
+            <select class="status-select" data-id="${a.id}" style="padding: 5px; border-radius: 4px; border: 1px solid #c8d6d1;">
+              <option value="новая" ${a.status === "новая" ? "selected" : ""}>новая</option>
+              <option value="подтверждена" ${a.status === "подтверждена" ? "selected" : ""}>подтверждена</option>
+              <option value="завершена" ${a.status === "завершена" ? "selected" : ""}>завершена</option>
+              <option value="отменена" ${a.status === "отменена" ? "selected" : ""}>отменена</option>
+            </select>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.querySelectorAll(".status-select").forEach((sel) => {
+        sel.addEventListener("change", async () => {
+          await fetch(`/api/admin/appointments/${sel.dataset.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: sel.value, password: adminPassword }),
+          });
+        });
+      });
+
+      await loadAdminDoctors();
+    }
+
+    async function loadAdminDoctors() {
+      const res = await fetch("/api/doctors");
+      const doctors = await res.json();
+      const box = document.getElementById("admin-doctors-list");
+      box.innerHTML = "";
+
+      doctors.forEach((doc) => {
+        const activeDays = doc.work_days.split(",").map((d) => Number(d.trim()));
+        const checkboxes = DAYS.map((name, idx) => `
+          <label style="margin-right: 8px; font-weight: normal; font-size: 13px;">
+            <input type="checkbox" class="day-cb" value="${idx}" ${activeDays.includes(idx) ? "checked" : ""}> ${name}
+          </label>
+        `).join("");
+
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <h3>${doc.full_name}</h3>
+          <p class="muted" style="margin-bottom: 10px;">${doc.specialty}</p>
+          <div style="margin-bottom: 10px;">${checkboxes}</div>
+          <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 10px;">
+            <label class="muted">С <input type="number" class="start-h" value="${doc.start_hour}" min="6" max="20" style="width: 58px; padding: 4px;"></label>
+            <label class="muted">До <input type="number" class="end-h" value="${doc.end_hour}" min="8" max="22" style="width: 58px; padding: 4px;"></label>
+            <button class="btn btn-outline save-sched-btn">Сохранить</button>
+          </div>
+          <div class="sched-msg"></div>
+        `;
+
+        card.querySelector(".save-sched-btn").addEventListener("click", async () => {
+          const days = Array.from(card.querySelectorAll(".day-cb:checked")).map((c) => c.value).join(",");
+          const startHour = Number(card.querySelector(".start-h").value);
+          const endHour = Number(card.querySelector(".end-h").value);
+
+          const r = await fetch(`/api/admin/doctors/${doc.id}/schedule`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ work_days: days, start_hour: startHour, end_hour: endHour, password: adminPassword }),
+          });
+          const msg = card.querySelector(".sched-msg");
+          if (r.ok) {
+            msg.innerHTML = '<span style="color: #1f7a53; font-size: 13px;">Расписание сохранено</span>';
+          } else {
+            msg.innerHTML = '<span style="color: #b52b2b; font-size: 13px;">Ошибка сохранения</span>';
+          }
+        });
+
+        box.appendChild(card);
+      });
+    }
+
+    document.getElementById("login-btn").addEventListener("click", () => {
+      adminPassword = document.getElementById("admin-pass").value;
+      sessionStorage.setItem("vet_admin_pass", adminPassword);
+      loadAdminData();
+    });
+
+    if (adminPassword) {
+      loadAdminData();
+    }
+  </script>
+</body>
+</html>
