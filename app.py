@@ -53,6 +53,11 @@ def normalize_phone(phone: str) -> str:
     return digits
 
 
+@app.get("/favicon.ico")
+def favicon():
+    return FileResponse(STATIC_DIR / "favicon.svg", media_type="image/svg+xml")
+
+
 @app.get("/")
 def index_page():
     return FileResponse(STATIC_DIR / "index.html")
