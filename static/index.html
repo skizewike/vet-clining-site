@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ВетКлиника «Добрые Лапы» — запись на приём</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="container header-inner">
+      <a href="/" class="logo">Добрые Лапы</a>
+      <nav class="nav">
+        <a href="#services">Услуги и цены</a>
+        <a href="#doctors">Врачи и расписание</a>
+        <a href="#booking">Запись на приём</a>
+        <a href="#my-appointments">Мои записи</a>
+        <a href="/admin">Админ-панель</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1>Ветеринарная клиника «Добрые Лапы»</h1>
+      <p>Лечение, вакцинация, диагностика и хирургия для кошек, собак и других домашних животных. Выберите врача, посмотрите свободное время и запишитесь онлайн за минуту.</p>
+      <a href="#booking" class="btn btn-white">Записаться на приём</a>
+      <div class="hero-info">
+        <div>Адрес: ул. Садовая, д. 14</div>
+        <div>Режим работы: ежедневно с 09:00 до 19:00</div>
+        <div>Телефон: +7 (495) 555-12-34</div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+
+    <!-- Услуги -->
+    <section id="services" class="section">
+      <h2>Услуги и цены</h2>
+      <div class="filters" id="category-filters">
+        <button class="filter-btn active" data-category="Все">Все</button>
+        <button class="filter-btn" data-category="Терапия">Терапия</button>
+        <button class="filter-btn" data-category="Вакцинация">Вакцинация</button>
+        <button class="filter-btn" data-category="Диагностика">Диагностика</button>
+        <button class="filter-btn" data-category="Хирургия">Хирургия</button>
+      </div>
+      <div class="grid-2" id="services-list"></div>
+    </section>
+
+    <!-- Врачи -->
+    <section id="doctors" class="section">
+      <h2>Врачи и график работы</h2>
+      <div class="grid-2" id="doctors-list"></div>
+    </section>
+
+    <!-- Форма онлайн-записи -->
+    <section id="booking" class="section">
+      <h2>Онлайн-запись на приём</h2>
+      <div class="form-card">
+        <form id="booking-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="doctor-select">Врач</label>
+              <select id="doctor-select" required></select>
+            </div>
+            <div class="form-group">
+              <label for="service-select">Услуга</label>
+              <select id="service-select" required></select>
+            </div>
+            <div class="form-group">
+              <label for="date-input">Дата приёма</label>
+              <input type="date" id="date-input" required>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 16px;">
+            <label>Свободное время</label>
+            <div id="slots-container" class="slots-grid"></div>
+            <input type="hidden" id="selected-time" required>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="owner-name">Ваше имя</label>
+              <input type="text" id="owner-name" placeholder="Например, Иван" required>
+            </div>
+            <div class="form-group">
+              <label for="phone-input">Телефон</label>
+              <input type="tel" id="phone-input" placeholder="+7 (999) 123-45-67" required>
+            </div>
+            <div class="form-group">
+              <label for="pet-name">Кличка питомца</label>
+              <input type="text" id="pet-name" placeholder="Например, Барсик" required>
+            </div>
+            <div class="form-group">
+              <label for="pet-type">Вид животного</label>
+              <select id="pet-type">
+                <option value="Кот / кошка">Кот / кошка</option>
+                <option value="Собака">Собака</option>
+                <option value="Грызун">Грызун</option>
+                <option value="Птица">Птица</option>
+                <option value="Другое">Другое</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 16px;">
+            <label for="comment-input">Комментарий (по желанию)</label>
+            <textarea id="comment-input" rows="2" placeholder="Опишите симптомы или пожелания"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Подтвердить запись</button>
+          <div id="booking-message"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Проверка своих записей -->
+    <section id="my-appointments" class="section">
+      <h2>Проверить или отменить свою запись</h2>
+      <div class="form-card">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+          <input type="tel" id="search-phone" placeholder="Введите телефон, например +79991112233" style="flex: 1; min-width: 220px; padding: 9px 11px; border: 1px solid #c8d6d1; border-radius: 6px;">
+          <button type="button" id="search-btn" class="btn btn-primary">Найти записи</button>
+        </div>
+        <div id="my-appointments-result"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div>Ветеринарная клиника «Добрые Лапы» · Учебный проект (Жуков Богдан, группа 41-П)</div>
+    </div>
+  </footer>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
