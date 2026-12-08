@@ -301,9 +301,19 @@ async function submitBooking(event) {
   await loadMyAppointmentsList();
 }
 
+function normalizePhoneClient(phone) {
+  let digits = String(phone || "").replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("8")) {
+    digits = "7" + digits.slice(1);
+  }
+  return digits;
+}
+
 /* ===== Раздел «Мои записи» ===== */
-function renderAppointmentsTable(items, allowCancelAll = true) {
+function renderAppointmentsTable(items) {
   const resultBox = document.getElementById("my-appointments-result");
+  const currentUser = VetApi.getCurrentUser();
+  const userPhone = currentUser ? normalizePhoneClient(currentUser.phone) : "";
 
   if (!items || items.length === 0) {
     resultBox.innerHTML = '<p class="muted">Записей пока нет. Вы можете оформить новую запись в форме выше.</p>';
@@ -327,7 +337,9 @@ function renderAppointmentsTable(items, allowCancelAll = true) {
   `;
 
   items.forEach((a) => {
-    const canCancel = allowCancelAll && (a.status === "новая" || a.status === "подтверждена");
+    const isOwner = Boolean(currentUser && normalizePhoneClient(a.phone) === userPhone);
+    const isActive = a.status === "новая" || a.status === "подтверждена";
+    const canCancel = isOwner && isActive;
     html += `
       <tr>
         <td>${a.appointment_date} ${a.appointment_time}</td>
@@ -360,18 +372,18 @@ async function loadMyAppointmentsList() {
 
   if (phoneField.length >= 5) {
     const items = await VetApi.findAppointmentsByPhone(phoneField);
-    renderAppointmentsTable(items, true);
+    renderAppointmentsTable(items);
     return;
   }
 
   if (user) {
     const items = await VetApi.findAppointmentsByPhone(user.phone);
-    renderAppointmentsTable(items, true);
+    renderAppointmentsTable(items);
     return;
   }
 
   const recent = await VetApi.getRecentAppointments();
-  renderAppointmentsTable(recent, true);
+  renderAppointmentsTable(recent);
 }
 
 async function searchMyAppointments() {
@@ -384,7 +396,7 @@ async function searchMyAppointments() {
   }
 
   const items = await VetApi.findAppointmentsByPhone(phone);
-  renderAppointmentsTable(items, true);
+  renderAppointmentsTable(items);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -413,7 +425,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("reset-search-btn").addEventListener("click", async () => {
     document.getElementById("search-phone").value = "";
     const recent = await VetApi.getRecentAppointments();
-    renderAppointmentsTable(recent, true);
+    renderAppointmentsTable(recent);
   });
 
   loadServices("Все");
