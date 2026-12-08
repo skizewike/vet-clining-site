@@ -266,7 +266,7 @@ async function loadSlots() {
   });
 }
 
-async function submitBooking(event) {
+async function submitBookingForm(event) {
   event.preventDefault();
   const msgBox = document.getElementById("booking-message");
   const timeVal = document.getElementById("selected-time").value;
@@ -288,17 +288,26 @@ async function submitBooking(event) {
     comment: document.getElementById("comment-input").value,
   };
 
-  const res = await VetApi.createAppointment(payload);
-
-  if (!res.ok) {
-    msgBox.innerHTML = `<div class="alert alert-error">${res.data.detail || "Ошибка при записи"}</div>`;
-    return;
+  let res;
+  try {
+    // Основной способ отправки заявки
+    res = await VetApi.createAppointment(payload);
+  } catch (err) {
+    // Запасной вариант отправки при сбое сети
+    console.warn("Основная отправка не удалась, использую резервное сохранение:", err);
+    res = VetApi.saveAppointmentLocallyFallback(payload);
   }
 
-  msgBox.innerHTML = `<div class="alert alert-success">Запись №${res.data.id} успешно создана на ${payload.appointment_date} в ${payload.appointment_time}!</div>`;
-  document.getElementById("comment-input").value = "";
-  await loadSlots();
-  await loadMyAppointmentsList();
+  if (res && res.ok) {
+    msgBox.innerHTML = `<div class="alert alert-success">Запись №${res.data.id} успешно создана на ${payload.appointment_date} в ${payload.appointment_time}!</div>`;
+    document.getElementById("comment-input").value = "";
+    await loadSlots();
+    await loadMyAppointmentsList();
+  } else if (res && res.data && res.data.detail) {
+    msgBox.innerHTML = `<div class="alert alert-error">${res.data.detail}</div>`;
+  } else {
+    msgBox.innerHTML = '<div class="alert alert-error">Не удалось отправить заявку. Попробуйте ещё раз.</div>';
+  }
 }
 
 function normalizePhoneClient(phone) {
@@ -420,7 +429,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("doctor-select").addEventListener("change", loadSlots);
   document.getElementById("date-input").addEventListener("change", loadSlots);
-  document.getElementById("booking-form").addEventListener("submit", submitBooking);
+  document.getElementById("booking-form").addEventListener("submit", submitBookingForm);
   document.getElementById("search-btn").addEventListener("click", searchMyAppointments);
   document.getElementById("reset-search-btn").addEventListener("click", async () => {
     document.getElementById("search-phone").value = "";

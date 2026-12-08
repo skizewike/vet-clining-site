@@ -2,5 +2,6 @@
 __pycache__/
 *.pyc
 vetclinic.db
+vetclinic.log
 .DS_Store
 .vscode/

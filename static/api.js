@@ -2,6 +2,12 @@
   const STORAGE_KEY = "vet_clinic_data_v2";
   const USER_KEY = "vet_clinic_current_user";
   const ADMIN_PASS = "admin123";
+  const LOGIN_REGEX = /^[a-zA-Z0-9_.-]{3,32}$/;
+  const SQL_INJECTION_REGEX = /(--|;|\/\*|\*\/|\b(union|select|drop|delete|insert|update|alter|exec)\b)/i;
+
+  function hasUnsafeSqlInput(value) {
+    return Boolean(value && SQL_INJECTION_REGEX.test(String(value)));
+  }
 
   let useStaticMode =
     window.location.hostname.endsWith("github.io") ||
@@ -150,8 +156,14 @@
       }
 
       const login = (payload.login || "").trim().toLowerCase();
-      if (login.length < 3 || (payload.password || "").length < 4 || !payload.full_name.trim() || !payload.phone.trim()) {
-        return { ok: false, data: { detail: "Логин от 3 символов, пароль от 4 символов, заполните имя и телефон" } };
+      if (hasUnsafeSqlInput(login) || hasUnsafeSqlInput(payload.full_name) || hasUnsafeSqlInput(payload.phone)) {
+        return { ok: false, data: { detail: "Поля содержат недопустимые символы" } };
+      }
+      if (!LOGIN_REGEX.test(login)) {
+        return { ok: false, data: { detail: "Логин: 3–32 символа (латиница, цифры, ., -, _)" } };
+      }
+      if ((payload.password || "").length < 4 || !payload.full_name.trim() || !payload.phone.trim()) {
+        return { ok: false, data: { detail: "Пароль от 4 символов, заполните имя и телефон" } };
       }
 
       const db = loadDb();
@@ -247,16 +259,12 @@
       return { working: true, slots };
     },
 
-    async createAppointment(payload) {
-      const srv = await requestServer("/api/appointments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (srv) return srv;
-
+    saveAppointmentLocallyFallback(payload) {
       if (!payload.owner_name.trim() || !payload.phone.trim() || !payload.pet_name.trim()) {
         return { ok: false, data: { detail: "Заполните имя, телефон и кличку питомца" } };
+      }
+      if (hasUnsafeSqlInput(payload.owner_name) || hasUnsafeSqlInput(payload.pet_name) || hasUnsafeSqlInput(payload.comment)) {
+        return { ok: false, data: { detail: "Поля содержат недопустимые символы" } };
       }
 
       const db = loadDb();
@@ -290,7 +298,19 @@
         created_at: createdAt,
       });
       saveDb(db);
-      return { ok: true, data: { id: nextId, message: "Запись успешно создана" } };
+      return { ok: true, fallback: true, data: { id: nextId, message: "Запись успешно создана" } };
+    },
+
+    async createAppointment(payload) {
+      const srv = await requestServer("/api/appointments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (srv) return srv;
+
+      // Запасной путь сохранения, если сервер недоступен
+      return this.saveAppointmentLocallyFallback(payload);
     },
 
     async getRecentAppointments() {
