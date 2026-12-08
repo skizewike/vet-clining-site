@@ -22,6 +22,130 @@ function formatWorkDays(workDaysStr) {
     .join(", ");
 }
 
+/* ===== Мобильное бургер-меню ===== */
+function initMobileMenu() {
+  const toggleBtn = document.getElementById("menu-toggle");
+  const nav = document.getElementById("main-nav");
+  if (!toggleBtn || !nav) return;
+
+  toggleBtn.addEventListener("click", () => {
+    const isOpen = nav.classList.toggle("open");
+    toggleBtn.setAttribute("aria-expanded", String(isOpen));
+    toggleBtn.textContent = isOpen ? "✕" : "☰";
+  });
+
+  nav.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => {
+      nav.classList.remove("open");
+      toggleBtn.setAttribute("aria-expanded", "false");
+      toggleBtn.textContent = "☰";
+    });
+  });
+}
+
+/* ===== Авторизация и регистрация ===== */
+function renderAuthState() {
+  const user = VetApi.getCurrentUser();
+  const controls = document.getElementById("auth-controls");
+  const ownerInput = document.getElementById("owner-name");
+  const phoneInput = document.getElementById("phone-input");
+  const searchPhone = document.getElementById("search-phone");
+  const hint = document.getElementById("my-appointments-hint");
+
+  if (user) {
+    controls.innerHTML = `
+      <span class="user-pill">${user.full_name}</span>
+      <button type="button" class="btn btn-outline" id="logout-btn">Выйти</button>
+    `;
+    document.getElementById("logout-btn").addEventListener("click", () => {
+      VetApi.setCurrentUser(null);
+      renderAuthState();
+      loadMyAppointmentsList();
+    });
+
+    if (!ownerInput.value) ownerInput.value = user.full_name;
+    if (!phoneInput.value) phoneInput.value = user.phone;
+    searchPhone.value = user.phone;
+    hint.textContent = `Вы вошли как ${user.full_name} (${user.login}). Показаны ваши записи:`;
+  } else {
+    controls.innerHTML = `<button type="button" class="btn btn-outline" id="open-auth-btn">Войти</button>`;
+    document.getElementById("open-auth-btn").addEventListener("click", openAuthModal);
+    hint.textContent = "Ниже показаны последние записи клиники. Войдите в личный кабинет или введите свой телефон для фильтрации.";
+  }
+}
+
+function openAuthModal() {
+  document.getElementById("auth-message").innerHTML = "";
+  document.getElementById("auth-modal").classList.add("open");
+}
+
+function closeAuthModal() {
+  document.getElementById("auth-modal").classList.remove("open");
+}
+
+function initAuthModal() {
+  const modal = document.getElementById("auth-modal");
+  const tabLogin = document.getElementById("tab-login");
+  const tabReg = document.getElementById("tab-register");
+  const loginForm = document.getElementById("login-form");
+  const regForm = document.getElementById("register-form");
+  const msgBox = document.getElementById("auth-message");
+
+  document.getElementById("close-auth-btn").addEventListener("click", closeAuthModal);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeAuthModal();
+  });
+
+  tabLogin.addEventListener("click", () => {
+    tabLogin.classList.add("active");
+    tabReg.classList.remove("active");
+    loginForm.style.display = "block";
+    regForm.style.display = "none";
+    msgBox.innerHTML = "";
+  });
+
+  tabReg.addEventListener("click", () => {
+    tabReg.classList.add("active");
+    tabLogin.classList.remove("active");
+    regForm.style.display = "block";
+    loginForm.style.display = "none";
+    msgBox.innerHTML = "";
+  });
+
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await VetApi.login({
+      login: document.getElementById("login-username").value,
+      password: document.getElementById("login-password").value,
+    });
+    if (!res.ok) {
+      msgBox.innerHTML = `<div class="alert alert-error">${res.data.detail || "Ошибка входа"}</div>`;
+      return;
+    }
+    closeAuthModal();
+    renderAuthState();
+    await loadMyAppointmentsList();
+  });
+
+  regForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await VetApi.register({
+      login: document.getElementById("reg-username").value,
+      full_name: document.getElementById("reg-name").value,
+      phone: document.getElementById("reg-phone").value,
+      password: document.getElementById("reg-password").value,
+    });
+    if (!res.ok) {
+      msgBox.innerHTML = `<div class="alert alert-error">${res.data.detail || "Ошибка регистрации"}</div>`;
+      return;
+    }
+    closeAuthModal();
+    renderAuthState();
+    await loadMyAppointmentsList();
+  });
+}
+
+/* ===== Услуги и врачи ===== */
 async function loadServices(category = "Все") {
   const services = await VetApi.getServices(category);
 
@@ -49,7 +173,6 @@ async function loadServices(category = "Все") {
     container.appendChild(card);
   });
 
-  // Заполняем select услуг один раз, когда загружены все
   if (category === "Все") {
     const select = document.getElementById("service-select");
     select.innerHTML = services
@@ -175,21 +298,15 @@ async function submitBooking(event) {
   msgBox.innerHTML = `<div class="alert alert-success">Запись №${res.data.id} успешно создана на ${payload.appointment_date} в ${payload.appointment_time}!</div>`;
   document.getElementById("comment-input").value = "";
   await loadSlots();
+  await loadMyAppointmentsList();
 }
 
-async function searchMyAppointments() {
-  const phone = document.getElementById("search-phone").value.trim();
+/* ===== Раздел «Мои записи» ===== */
+function renderAppointmentsTable(items, allowCancelAll = true) {
   const resultBox = document.getElementById("my-appointments-result");
 
-  if (phone.length < 5) {
-    resultBox.innerHTML = '<div class="alert alert-error">Введите номер телефона.</div>';
-    return;
-  }
-
-  const items = await VetApi.findAppointmentsByPhone(phone);
-
-  if (items.length === 0) {
-    resultBox.innerHTML = '<p class="muted">По этому номеру записей не найдено.</p>';
+  if (!items || items.length === 0) {
+    resultBox.innerHTML = '<p class="muted">Записей пока нет. Вы можете оформить новую запись в форме выше.</p>';
     return;
   }
 
@@ -201,7 +318,7 @@ async function searchMyAppointments() {
             <th>Дата и время</th>
             <th>Врач</th>
             <th>Услуга</th>
-            <th>Питомец</th>
+            <th>Владелец и питомец</th>
             <th>Статус</th>
             <th></th>
           </tr>
@@ -210,16 +327,16 @@ async function searchMyAppointments() {
   `;
 
   items.forEach((a) => {
-    const canCancel = a.status === "новая" || a.status === "подтверждена";
+    const canCancel = allowCancelAll && (a.status === "новая" || a.status === "подтверждена");
     html += `
       <tr>
         <td>${a.appointment_date} ${a.appointment_time}</td>
         <td>${a.doctor_name}</td>
         <td>${a.service_name} (${a.service_price} ₽)</td>
-        <td>${a.pet_name} (${a.pet_type})</td>
+        <td>${a.owner_name} — ${a.pet_name} (${a.pet_type})</td>
         <td class="status-${a.status}">${a.status}</td>
         <td>
-          ${canCancel ? `<button class="btn btn-danger cancel-btn" data-id="${a.id}">Отменить</button>` : ""}
+          ${canCancel ? `<button class="btn btn-danger cancel-btn" data-id="${a.id}" data-phone="${a.phone}">Отменить</button>` : ""}
         </td>
       </tr>
     `;
@@ -230,14 +347,51 @@ async function searchMyAppointments() {
 
   resultBox.querySelectorAll(".cancel-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      await VetApi.cancelAppointment(btn.dataset.id, phone);
-      await searchMyAppointments();
+      await VetApi.cancelAppointment(btn.dataset.id, btn.dataset.phone);
+      await loadMyAppointmentsList();
       await loadSlots();
     });
   });
 }
 
+async function loadMyAppointmentsList() {
+  const user = VetApi.getCurrentUser();
+  const phoneField = document.getElementById("search-phone").value.trim();
+
+  if (phoneField.length >= 5) {
+    const items = await VetApi.findAppointmentsByPhone(phoneField);
+    renderAppointmentsTable(items, true);
+    return;
+  }
+
+  if (user) {
+    const items = await VetApi.findAppointmentsByPhone(user.phone);
+    renderAppointmentsTable(items, true);
+    return;
+  }
+
+  const recent = await VetApi.getRecentAppointments();
+  renderAppointmentsTable(recent, true);
+}
+
+async function searchMyAppointments() {
+  const phone = document.getElementById("search-phone").value.trim();
+  const resultBox = document.getElementById("my-appointments-result");
+
+  if (phone.length < 5) {
+    resultBox.innerHTML = '<div class="alert alert-error">Введите номер телефона для поиска.</div>';
+    return;
+  }
+
+  const items = await VetApi.findAppointmentsByPhone(phone);
+  renderAppointmentsTable(items, true);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  initMobileMenu();
+  initAuthModal();
+  renderAuthState();
+
   const dateInput = document.getElementById("date-input");
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -256,7 +410,13 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("date-input").addEventListener("change", loadSlots);
   document.getElementById("booking-form").addEventListener("submit", submitBooking);
   document.getElementById("search-btn").addEventListener("click", searchMyAppointments);
+  document.getElementById("reset-search-btn").addEventListener("click", async () => {
+    document.getElementById("search-phone").value = "";
+    const recent = await VetApi.getRecentAppointments();
+    renderAppointmentsTable(recent, true);
+  });
 
   loadServices("Все");
   loadDoctors();
+  loadMyAppointmentsList();
 });

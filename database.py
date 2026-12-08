@@ -1,3 +1,4 @@
+import hashlib
 import os
 import sqlite3
 from datetime import date, timedelta
@@ -5,6 +6,10 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).parent
 DB_PATH = BASE_DIR / "vetclinic.db" if os.access(BASE_DIR, os.W_OK) else Path("/tmp/vetclinic.db")
+
+
+def hash_password(password: str) -> str:
+    return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 
 def get_connection():
@@ -16,6 +21,16 @@ def get_connection():
 def init_db():
     conn = get_connection()
     cur = conn.cursor()
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            login TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            full_name TEXT NOT NULL,
+            phone TEXT NOT NULL
+        )
+    """)
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS services (
@@ -59,6 +74,14 @@ def init_db():
             FOREIGN KEY (service_id) REFERENCES services(id)
         )
     """)
+
+    # Тестовый пользователь для быстрого входа (логин: ivanova, пароль: 123456)
+    cur.execute("SELECT COUNT(*) FROM users")
+    if cur.fetchone()[0] == 0:
+        cur.execute(
+            "INSERT INTO users (login, password_hash, full_name, phone) VALUES (?, ?, ?, ?)",
+            ("ivanova", hash_password("123456"), "Иванова Мария", "+79991112233"),
+        )
 
     # Заполняем услуги, если таблица пустая
     cur.execute("SELECT COUNT(*) FROM services")

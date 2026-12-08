@@ -1,5 +1,6 @@
 (function () {
-  const STORAGE_KEY = "vet_clinic_data_v1";
+  const STORAGE_KEY = "vet_clinic_data_v2";
+  const USER_KEY = "vet_clinic_current_user";
   const ADMIN_PASS = "admin123";
 
   let useStaticMode =
@@ -19,6 +20,9 @@
     const todayStr = todayPlus(0);
     const tomorrowStr = todayPlus(1);
     return {
+      users: [
+        { id: 1, login: "ivanova", password: "123456", full_name: "Иванова Мария", phone: "+79991112233" },
+      ],
       services: [
         { id: 1, name: "Первичный приём терапевта", category: "Терапия", price: 1200, duration_min: 30, description: "Осмотр питомца, сбор анамнеза, постановка предварительного диагноза и план лечения." },
         { id: 2, name: "Повторный приём терапевта", category: "Терапия", price: 800, duration_min: 20, description: "Контроль состояния животного и корректировка назначений." },
@@ -46,7 +50,9 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        if (!parsed.users) parsed.users = createSeedData().users;
+        return parsed;
       }
     } catch (e) {
       // ignore storage errors
@@ -80,7 +86,6 @@
       const res = await fetch(url, options);
       const contentType = res.headers.get("content-type") || "";
       if (!contentType.includes("application/json")) {
-        // Сервер FastAPI недоступен (например, статический хостинг Vercel / GitHub Pages)
         useStaticMode = true;
         return null;
       }
@@ -112,6 +117,86 @@
   }
 
   window.VetApi = {
+    getCurrentUser() {
+      try {
+        const raw = localStorage.getItem(USER_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    },
+
+    setCurrentUser(user) {
+      try {
+        if (user) {
+          localStorage.setItem(USER_KEY, JSON.stringify(user));
+        } else {
+          localStorage.removeItem(USER_KEY);
+        }
+      } catch (e) {
+        // ignore
+      }
+    },
+
+    async register(payload) {
+      const srv = await requestServer("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (srv) {
+        if (srv.ok && srv.data.user) this.setCurrentUser(srv.data.user);
+        return srv;
+      }
+
+      const login = (payload.login || "").trim().toLowerCase();
+      if (login.length < 3 || (payload.password || "").length < 4 || !payload.full_name.trim() || !payload.phone.trim()) {
+        return { ok: false, data: { detail: "Логин от 3 символов, пароль от 4 символов, заполните имя и телефон" } };
+      }
+
+      const db = loadDb();
+      if (db.users.some((u) => u.login === login)) {
+        return { ok: false, data: { detail: "Пользователь с таким логином уже существует" } };
+      }
+
+      const newUser = {
+        id: db.users.reduce((m, u) => Math.max(m, u.id), 0) + 1,
+        login,
+        password: payload.password,
+        full_name: payload.full_name.trim(),
+        phone: payload.phone.trim(),
+      };
+      db.users.push(newUser);
+      saveDb(db);
+
+      const safeUser = { id: newUser.id, login: newUser.login, full_name: newUser.full_name, phone: newUser.phone };
+      this.setCurrentUser(safeUser);
+      return { ok: true, data: { user: safeUser } };
+    },
+
+    async login(payload) {
+      const srv = await requestServer("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (srv) {
+        if (srv.ok && srv.data.user) this.setCurrentUser(srv.data.user);
+        return srv;
+      }
+
+      const login = (payload.login || "").trim().toLowerCase();
+      const db = loadDb();
+      const user = db.users.find((u) => u.login === login && u.password === payload.password);
+      if (!user) {
+        return { ok: false, data: { detail: "Неверный логин или пароль" } };
+      }
+
+      const safeUser = { id: user.id, login: user.login, full_name: user.full_name, phone: user.phone };
+      this.setCurrentUser(safeUser);
+      return { ok: true, data: { user: safeUser } };
+    },
+
     async getServices(category = "Все") {
       const url = category === "Все" ? "/api/services" : `/api/services?category=${encodeURIComponent(category)}`;
       const srv = await requestServer(url);
@@ -139,7 +224,7 @@
       if (!doc) return { working: false, slots: [] };
 
       const dt = new Date(`${appointmentDate}T00:00:00`);
-      const pyWeekday = (dt.getDay() + 6) % 7; // 0=Пн .. 6=Вс
+      const pyWeekday = (dt.getDay() + 6) % 7;
       const workDays = doc.work_days.split(",").map((x) => Number(x.trim()));
 
       if (!workDays.includes(pyWeekday)) {
@@ -206,6 +291,14 @@
       });
       saveDb(db);
       return { ok: true, data: { id: nextId, message: "Запись успешно создана" } };
+    },
+
+    async getRecentAppointments() {
+      const srv = await requestServer("/api/appointments/recent");
+      if (srv) return srv.data;
+
+      const db = loadDb();
+      return joinAppointments(db, db.appointments).slice(0, 10);
     },
 
     async findAppointmentsByPhone(phone) {

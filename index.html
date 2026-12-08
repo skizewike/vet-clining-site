@@ -12,12 +12,16 @@
   <header class="header">
     <div class="container header-inner">
       <a href="./" class="logo">Добрые Лапы</a>
-      <nav class="nav">
+      <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Открыть меню" aria-expanded="false">☰</button>
+      <nav class="nav" id="main-nav">
         <a href="#services">Услуги и цены</a>
         <a href="#doctors">Врачи и расписание</a>
         <a href="#booking">Запись на приём</a>
         <a href="#my-appointments">Мои записи</a>
         <a href="admin.html">Админ-панель</a>
+        <div class="auth-controls" id="auth-controls">
+          <button type="button" class="btn btn-outline" id="open-auth-btn">Войти</button>
+        </div>
       </nav>
     </div>
   </header>
@@ -125,17 +129,68 @@
 
     <!-- Проверка своих записей -->
     <section id="my-appointments" class="section">
-      <h2>Проверить или отменить свою запись</h2>
+      <h2>Мои записи</h2>
       <div class="form-card">
+        <p class="muted" id="my-appointments-hint" style="margin-bottom: 12px;">Ниже показаны текущие записи клиники. Войдите в личный кабинет или введите свой телефон для фильтрации.</p>
         <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
           <input type="tel" id="search-phone" placeholder="Введите телефон, например +79991112233" style="flex: 1; min-width: 220px; padding: 9px 11px; border: 1px solid #c8d6d1; border-radius: 6px;">
-          <button type="button" id="search-btn" class="btn btn-primary">Найти записи</button>
+          <button type="button" id="search-btn" class="btn btn-primary">Найти по телефону</button>
+          <button type="button" id="reset-search-btn" class="btn btn-outline">Показать все</button>
         </div>
         <div id="my-appointments-result"></div>
       </div>
     </section>
 
   </main>
+
+  <!-- Модальное окно входа / регистрации -->
+  <div class="modal-backdrop" id="auth-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="auth-modal-title">Личный кабинет</h3>
+        <button type="button" class="modal-close" id="close-auth-btn" aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tab-login">Вход</button>
+        <button type="button" class="auth-tab" id="tab-register">Регистрация</button>
+      </div>
+
+      <form id="login-form">
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label for="login-username">Логин</label>
+          <input type="text" id="login-username" placeholder="Например, ivanova" required>
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="login-password">Пароль</label>
+          <input type="password" id="login-password" placeholder="Пароль" required>
+        </div>
+        <p class="muted" style="font-size: 13px; margin-bottom: 12px;">Тестовый аккаунт: логин <code>ivanova</code>, пароль <code>123456</code></p>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Войти</button>
+      </form>
+
+      <form id="register-form" style="display: none;">
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label for="reg-username">Придумайте логин</label>
+          <input type="text" id="reg-username" placeholder="От 3 символов" required>
+        </div>
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label for="reg-name">Ваше имя</label>
+          <input type="text" id="reg-name" placeholder="Например, Богдан" required>
+        </div>
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label for="reg-phone">Телефон</label>
+          <input type="tel" id="reg-phone" placeholder="+7 (999) 123-45-67" required>
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="reg-password">Пароль</label>
+          <input type="password" id="reg-password" placeholder="От 4 символов" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Зарегистрироваться</button>
+      </form>
+
+      <div id="auth-message"></div>
+    </div>
+  </div>
 
   <footer class="footer">
     <div class="container">

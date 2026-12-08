@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from database import get_connection, init_db
+from database import get_connection, hash_password, init_db
 
 app = FastAPI(title="ВетКлиника Добрые Лапы")
 
@@ -44,6 +44,18 @@ class ScheduleUpdate(BaseModel):
     work_days: str
     start_hour: int
     end_hour: int
+    password: str
+
+
+class RegisterRequest(BaseModel):
+    login: str
+    password: str
+    full_name: str
+    phone: str
+
+
+class LoginRequest(BaseModel):
+    login: str
     password: str
 
 
@@ -167,6 +179,74 @@ def create_appointment(data: AppointmentCreate):
     conn.commit()
     conn.close()
     return {"id": new_id, "message": "Запись успешно создана"}
+
+
+@app.post("/api/auth/register")
+def register_user(data: RegisterRequest):
+    login = data.login.strip().lower()
+    if len(login) < 3 or len(data.password) < 4 or not data.full_name.strip() or not data.phone.strip():
+        raise HTTPException(status_code=400, detail="Логин от 3 символов, пароль от 4 символов, заполните имя и телефон")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    exists = cur.execute("SELECT id FROM users WHERE login = ?", (login,)).fetchone()
+    if exists:
+        conn.close()
+        raise HTTPException(status_code=409, detail="Пользователь с таким логином уже существует")
+
+    cur.execute(
+        "INSERT INTO users (login, password_hash, full_name, phone) VALUES (?, ?, ?, ?)",
+        (login, hash_password(data.password), data.full_name.strip(), data.phone.strip()),
+    )
+    user_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+    return {
+        "user": {
+            "id": user_id,
+            "login": login,
+            "full_name": data.full_name.strip(),
+            "phone": data.phone.strip(),
+        }
+    }
+
+
+@app.post("/api/auth/login")
+def login_user(data: LoginRequest):
+    login = data.login.strip().lower()
+    conn = get_connection()
+    user = conn.execute(
+        "SELECT id, login, full_name, phone, password_hash FROM users WHERE login = ?",
+        (login,),
+    ).fetchone()
+    conn.close()
+
+    if not user or user["password_hash"] != hash_password(data.password):
+        raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+
+    return {
+        "user": {
+            "id": user["id"],
+            "login": user["login"],
+            "full_name": user["full_name"],
+            "phone": user["phone"],
+        }
+    }
+
+
+@app.get("/api/appointments/recent")
+def list_recent_appointments():
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT a.*, d.full_name AS doctor_name, s.name AS service_name, s.price AS service_price
+           FROM appointments a
+           JOIN doctors d ON d.id = a.doctor_id
+           JOIN services s ON s.id = a.service_id
+           ORDER BY a.appointment_date DESC, a.appointment_time DESC
+           LIMIT 10"""
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 @app.get("/api/appointments/by-phone")
