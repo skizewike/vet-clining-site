@@ -4,16 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Админ-панель — ВетКлиника «Добрые Лапы»</title>
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
+  <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
 
   <header class="header">
     <div class="container header-inner">
-      <a href="/" class="logo">Добрые Лапы · Админка</a>
+      <a href="./" class="logo">Добрые Лапы · Админка</a>
       <nav class="nav">
-        <a href="/">← Вернуться на сайт</a>
+        <a href="./">← Вернуться на сайт</a>
       </nav>
     </div>
   </header>
@@ -53,12 +53,13 @@
     </div>
   </main>
 
+  <script src="static/api.js"></script>
   <script>
     const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
     let adminPassword = sessionStorage.getItem("vet_admin_pass") || "";
 
     async function loadAdminData() {
-      const res = await fetch(`/api/admin/appointments?password=${encodeURIComponent(adminPassword)}`);
+      const res = await VetApi.adminGetAppointments(adminPassword);
       if (!res.ok) {
         sessionStorage.removeItem("vet_admin_pass");
         document.getElementById("login-box").style.display = "block";
@@ -67,7 +68,7 @@
         return;
       }
 
-      const appointments = await res.json();
+      const appointments = res.data;
       document.getElementById("login-box").style.display = "none";
       document.getElementById("admin-panel").style.display = "block";
 
@@ -97,11 +98,7 @@
 
       document.querySelectorAll(".status-select").forEach((sel) => {
         sel.addEventListener("change", async () => {
-          await fetch(`/api/admin/appointments/${sel.dataset.id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: sel.value, password: adminPassword }),
-          });
+          await VetApi.adminUpdateStatus(sel.dataset.id, sel.value, adminPassword);
         });
       });
 
@@ -109,8 +106,7 @@
     }
 
     async function loadAdminDoctors() {
-      const res = await fetch("/api/doctors");
-      const doctors = await res.json();
+      const doctors = await VetApi.getDoctors();
       const box = document.getElementById("admin-doctors-list");
       box.innerHTML = "";
 
@@ -141,11 +137,7 @@
           const startHour = Number(card.querySelector(".start-h").value);
           const endHour = Number(card.querySelector(".end-h").value);
 
-          const r = await fetch(`/api/admin/doctors/${doc.id}/schedule`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ work_days: days, start_hour: startHour, end_hour: endHour, password: adminPassword }),
-          });
+          const r = await VetApi.adminUpdateSchedule(doc.id, days, startHour, endHour, adminPassword);
           const msg = card.querySelector(".sched-msg");
           if (r.ok) {
             msg.innerHTML = '<span style="color: #1f7a53; font-size: 13px;">Расписание сохранено</span>';
@@ -158,10 +150,15 @@
       });
     }
 
-    document.getElementById("login-btn").addEventListener("click", () => {
+    function tryLogin() {
       adminPassword = document.getElementById("admin-pass").value;
       sessionStorage.setItem("vet_admin_pass", adminPassword);
       loadAdminData();
+    }
+
+    document.getElementById("login-btn").addEventListener("click", tryLogin);
+    document.getElementById("admin-pass").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") tryLogin();
     });
 
     if (adminPassword) {

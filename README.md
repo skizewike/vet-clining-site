@@ -17,7 +17,7 @@
 
 - Python 3, FastAPI, Uvicorn
 - SQLite (`vetclinic.db` создаётся автоматически при первом запуске)
-- HTML5, CSS3, JavaScript (Fetch API)
+- HTML5, CSS3, JavaScript (Fetch API + резервное сохранение в `localStorage` для GitHub Pages / статического хостинга)
 
 ## Как запустить локально
 
@@ -33,9 +33,11 @@ uvicorn app:app --reload
 
 ## Структура проекта
 
+- `index.html` — главная страница, расписание и форма записи
+- `admin.html` — админ-панель
 - `app.py` — сервер на FastAPI и API-эндпоинты
 - `database.py` — создание таблиц SQLite и начальные данные (услуги, врачи, пара тестовых записей)
-- `static/index.html` — главная страница, расписание и форма записи
-- `static/admin.html` — админ-панель
+- `static/api.js` — работа с API и автоматический переход на `localStorage` при открытии на GitHub Pages
 - `static/style.css` — стили
 - `static/script.js` — клиентская логика
+- `static/images/` — фото клиники, портреты врачей и иконки категорий услуг

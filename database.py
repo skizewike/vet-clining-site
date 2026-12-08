@@ -1,8 +1,10 @@
+import os
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent / "vetclinic.db"
+BASE_DIR = Path(__file__).parent
+DB_PATH = BASE_DIR / "vetclinic.db" if os.access(BASE_DIR, os.W_OK) else Path("/tmp/vetclinic.db")
 
 
 def get_connection():

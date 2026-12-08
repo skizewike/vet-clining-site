@@ -10,7 +10,8 @@ from database import get_connection, init_db
 
 app = FastAPI(title="ВетКлиника Добрые Лапы")
 
-STATIC_DIR = Path(__file__).parent / "static"
+BASE_DIR = Path(__file__).parent
+STATIC_DIR = BASE_DIR / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # Простой пароль для учебной админ-панели
@@ -59,13 +60,15 @@ def favicon():
 
 
 @app.get("/")
+@app.get("/index.html")
 def index_page():
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(BASE_DIR / "index.html")
 
 
 @app.get("/admin")
+@app.get("/admin.html")
 def admin_page():
-    return FileResponse(STATIC_DIR / "admin.html")
+    return FileResponse(BASE_DIR / "admin.html")
 
 
 @app.get("/api/services")

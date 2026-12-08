@@ -1,17 +1,17 @@
 const DAY_NAMES = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
 const CATEGORY_ICONS = {
-  "Терапия": "/static/images/cat-therapy.svg",
-  "Вакцинация": "/static/images/cat-vaccine.svg",
-  "Диагностика": "/static/images/cat-diag.svg",
-  "Хирургия": "/static/images/cat-surgery.svg",
+  "Терапия": "static/images/cat-therapy.svg",
+  "Вакцинация": "static/images/cat-vaccine.svg",
+  "Диагностика": "static/images/cat-diag.svg",
+  "Хирургия": "static/images/cat-surgery.svg",
 };
 
 const DOCTOR_PHOTOS = {
-  1: "/static/images/doc-1.jpg",
-  2: "/static/images/doc-2.jpg",
-  3: "/static/images/doc-3.svg",
-  4: "/static/images/doc-4.svg",
+  1: "static/images/doc-1.jpg",
+  2: "static/images/doc-2.jpg",
+  3: "static/images/doc-3.svg",
+  4: "static/images/doc-4.svg",
 };
 
 function formatWorkDays(workDaysStr) {
@@ -23,15 +23,13 @@ function formatWorkDays(workDaysStr) {
 }
 
 async function loadServices(category = "Все") {
-  const url = category === "Все" ? "/api/services" : `/api/services?category=${encodeURIComponent(category)}`;
-  const res = await fetch(url);
-  const services = await res.json();
+  const services = await VetApi.getServices(category);
 
   const container = document.getElementById("services-list");
   container.innerHTML = "";
 
   services.forEach((s) => {
-    const icon = CATEGORY_ICONS[s.category] || "/static/images/cat-therapy.svg";
+    const icon = CATEGORY_ICONS[s.category] || "static/images/cat-therapy.svg";
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
@@ -61,8 +59,7 @@ async function loadServices(category = "Все") {
 }
 
 async function loadDoctors() {
-  const res = await fetch("/api/doctors");
-  const doctors = await res.json();
+  const doctors = await VetApi.getDoctors();
 
   const container = document.getElementById("doctors-list");
   const select = document.getElementById("doctor-select");
@@ -72,7 +69,7 @@ async function loadDoctors() {
   doctors.forEach((doc) => {
     const daysText = formatWorkDays(doc.work_days);
     const hoursText = `${String(doc.start_hour).padStart(2, "0")}:00 – ${String(doc.end_hour).padStart(2, "0")}:00`;
-    const photo = DOCTOR_PHOTOS[doc.id] || "/static/images/doc-3.svg";
+    const photo = DOCTOR_PHOTOS[doc.id] || "static/images/doc-3.svg";
 
     const card = document.createElement("div");
     card.className = "card";
@@ -122,8 +119,7 @@ async function loadSlots() {
     return;
   }
 
-  const res = await fetch(`/api/slots?doctor_id=${doctorId}&appointment_date=${dateVal}`);
-  const data = await res.json();
+  const data = await VetApi.getSlots(doctorId, dateVal);
 
   if (!data.working) {
     container.innerHTML = '<span class="muted">В этот день врач не принимает. Выберите другую дату.</span>';
@@ -169,19 +165,14 @@ async function submitBooking(event) {
     comment: document.getElementById("comment-input").value,
   };
 
-  const res = await fetch("/api/appointments", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const data = await res.json();
+  const res = await VetApi.createAppointment(payload);
 
   if (!res.ok) {
-    msgBox.innerHTML = `<div class="alert alert-error">${data.detail || "Ошибка при записи"}</div>`;
+    msgBox.innerHTML = `<div class="alert alert-error">${res.data.detail || "Ошибка при записи"}</div>`;
     return;
   }
 
-  msgBox.innerHTML = `<div class="alert alert-success">Запись №${data.id} успешно создана на ${payload.appointment_date} в ${payload.appointment_time}!</div>`;
+  msgBox.innerHTML = `<div class="alert alert-success">Запись №${res.data.id} успешно создана на ${payload.appointment_date} в ${payload.appointment_time}!</div>`;
   document.getElementById("comment-input").value = "";
   await loadSlots();
 }
@@ -195,8 +186,7 @@ async function searchMyAppointments() {
     return;
   }
 
-  const res = await fetch(`/api/appointments/by-phone?phone=${encodeURIComponent(phone)}`);
-  const items = await res.json();
+  const items = await VetApi.findAppointmentsByPhone(phone);
 
   if (items.length === 0) {
     resultBox.innerHTML = '<p class="muted">По этому номеру записей не найдено.</p>';
@@ -240,9 +230,7 @@ async function searchMyAppointments() {
 
   resultBox.querySelectorAll(".cancel-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      await fetch(`/api/appointments/${btn.dataset.id}/cancel?phone=${encodeURIComponent(phone)}`, {
-        method: "POST",
-      });
+      await VetApi.cancelAppointment(btn.dataset.id, phone);
       await searchMyAppointments();
       await loadSlots();
     });
@@ -251,7 +239,8 @@ async function searchMyAppointments() {
 
 document.addEventListener("DOMContentLoaded", () => {
   const dateInput = document.getElementById("date-input");
-  const today = new Date().toISOString().split("T")[0];
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   dateInput.min = today;
   dateInput.value = today;
 
